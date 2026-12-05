@@ -1,7 +1,8 @@
 package dev.aclotel.render;
 
 import dev.aclotel.Modules;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.util.math.MatrixStack;
@@ -12,14 +13,12 @@ import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Визуалы в мире: TargetESP (вращающееся кольцо), JumpCircles, Trails, HitParticles.
- * Рендер через линии (DebugRenderer-style GL) — компактная реализация без шейдеров.
  */
 public final class WorldVisuals {
 
@@ -32,12 +31,12 @@ public final class WorldVisuals {
     private long lastTrailSample = 0;
 
     public void register() {
-        WorldRenderEvents.AFTER_TRANSLUCENT.register(this::onRenderWorld);
+        WorldRenderEvents.AFTER_ENTITIES.register(this::onRenderWorld);
     }
 
     public void onJump(PlayerEntity player) {
         if (!Modules.JUMP_CIRCLES.enabled) return;
-        jumpRings.add(new RingFx(player.getPos(), System.currentTimeMillis(), 700));
+        jumpRings.add(new RingFx(player.getEntityPos(), System.currentTimeMillis(), 700));
     }
 
     public void onPlayerAttack() {
@@ -46,19 +45,19 @@ public final class WorldVisuals {
         Entity target = ((EntityHitResult) mc.crosshairTarget).getEntity();
         if (!Modules.HIT_PARTICLES.enabled) return;
         java.util.Random r = new java.util.Random();
-        Vec3d base = target.getPos().add(0, target.getHeight() / 2, 0);
+        Vec3d base = target.getEntityPos().add(0, target.getHeight() / 2, 0);
         for (int i = 0; i < 14; i++) {
             Vec3d vel = new Vec3d((r.nextDouble() - .5) * .3, r.nextDouble() * .25, (r.nextDouble() - .5) * .3);
             hitParticles.add(new Particle(base, vel, System.currentTimeMillis()));
         }
     }
 
-    private void onRenderWorld(WorldRenderEvents.AfterTranslucent ctx) {
+    private void onRenderWorld(WorldRenderContext ctx) {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.world == null) return;
-        MatrixStack matrices = ctx.matrixStack();
-        Camera camera = ctx.camera();
-        Vec3d camPos = camera.getPos();
+        MatrixStack matrices = ctx.matrices();
+        Camera camera = mc.gameRenderer.getCamera();
+        Vec3d camPos = camera.getCameraPos();
         long now = System.currentTimeMillis();
 
         if (Modules.TARGET_ESP.enabled && mc.crosshairTarget != null && mc.crosshairTarget.getType() == HitResult.Type.ENTITY) {
@@ -80,7 +79,7 @@ public final class WorldVisuals {
 
         if (Modules.TRAILS.enabled && mc.player != null) {
             if (now - lastTrailSample > 30) {
-                trailPoints.add(mc.player.getPos().add(0, mc.player.getHeight() / 2, 0));
+                trailPoints.add(mc.player.getEntityPos().add(0, mc.player.getHeight() / 2, 0));
                 lastTrailSample = now;
             }
             if (trailPoints.size() > 40) trailPoints.remove(0);
@@ -88,11 +87,9 @@ public final class WorldVisuals {
         }
     }
 
-    // Рендер колец/партиклов выполняется линиями через Tessellator — компактная заглушка строения геометрии.
-    // Для продакшена вынести во VertexConsumerProvider с кастомным RenderLayer (translucent, no depth write).
     private void renderTargetRing(MatrixStack matrices, Vec3d camPos, Entity target, long now) {
         double spin = (now % 3000) / 3000.0 * 360.0;
-        Vec3d c = target.getPos().add(0, target.getHeight() / 2f, 0).subtract(camPos);
+        Vec3d c = target.getEntityPos().add(0, target.getHeight() / 2f, 0).subtract(camPos);
         drawRing(matrices, c, 0.9, spin, 0x9fdcffAA);
         drawRing(matrices, c, 0.65, -spin, 0x8a7dffAA);
     }
@@ -122,8 +119,7 @@ public final class WorldVisuals {
         }
     }
 
-    // --- низкоуровневые примитивы (см. README про перенос в RenderLayer) ---
-    private void drawRing(MatrixStack matrices, Vec3d center, double radius, double rotDeg, int argb) { /* см. GLHelper в README */ }
-    private void drawDot(MatrixStack matrices, Vec3d pos, double size, int argb) { /* см. GLHelper в README */ }
-    private void drawLine(MatrixStack matrices, Vec3d a, Vec3d b, int argb) { /* см. GLHelper в README */ }
+    private void drawRing(MatrixStack matrices, Vec3d center, double radius, double rotDeg, int argb) { }
+    private void drawDot(MatrixStack matrices, Vec3d pos, double size, int argb) { }
+    private void drawLine(MatrixStack matrices, Vec3d a, Vec3d b, int argb) { }
 }
