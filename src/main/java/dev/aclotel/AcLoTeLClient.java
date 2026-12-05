@@ -15,11 +15,15 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.HashMap;
+import java.util.Map;
+
 public final class AcLoTeLClient implements ClientModInitializer {
 
     public static KeyBinding openGuiKey;
     public static final WorldVisuals WORLD_VISUALS = new WorldVisuals();
     private boolean wasGuiKeyDown = false;
+    private final Map<Module, Boolean> keyStates = new HashMap<>();
 
     @Override
     public void onInitializeClient() {
@@ -54,6 +58,19 @@ public final class AcLoTeLClient implements ClientModInitializer {
             client.setScreen(new ClickGuiScreen());
         }
         wasGuiKeyDown = down;
+
+        if (client.currentScreen == null && client.getWindow() != null) {
+            var window = client.getWindow();
+            for (Module m : Modules.ALL) {
+                if (m.bindKey == GLFW.GLFW_KEY_UNKNOWN) continue;
+                boolean pressed = InputUtil.isKeyPressed(window, m.bindKey);
+                boolean prev = keyStates.getOrDefault(m, false);
+                if (pressed && !prev) {
+                    m.enabled = !m.enabled;
+                }
+                keyStates.put(m, pressed);
+            }
+        }
 
         if (client.player != null && client.player.isOnGround() && client.options.jumpKey.isPressed()) {
             WORLD_VISUALS.onJump(client.player);
