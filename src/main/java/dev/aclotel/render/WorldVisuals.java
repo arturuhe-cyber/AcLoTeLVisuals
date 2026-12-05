@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Визуалы в мире: TargetESP (вращающееся кольцо), JumpCircles, Trails, HitParticles.
+ * Визуалы в мире: TargetESP (вращающееся кольцо), JumpCircle, Trails, HitParticles.
  */
 public final class WorldVisuals {
 
@@ -35,7 +35,7 @@ public final class WorldVisuals {
     }
 
     public void onJump(PlayerEntity player) {
-        if (!Modules.JUMP_CIRCLES.enabled) return;
+        if (!Modules.JUMP_CIRCLE.enabled) return;
         jumpRings.add(new RingFx(player.getEntityPos(), System.currentTimeMillis(), 700));
     }
 
@@ -67,7 +67,7 @@ public final class WorldVisuals {
             }
         }
 
-        if (Modules.JUMP_CIRCLES.enabled) {
+        if (Modules.JUMP_CIRCLE.enabled) {
             jumpRings.removeIf(fx -> now - fx.start() > fx.life());
             for (RingFx fx : jumpRings) renderExpandingRing(matrices, camPos, fx, now);
         }
