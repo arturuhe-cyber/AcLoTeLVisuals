@@ -23,9 +23,8 @@ import net.minecraft.text.Text;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
 
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
-import java.util.List;
 
 public final class HudRenderer {
 
@@ -174,7 +173,7 @@ public final class HudRenderer {
 
     private static void renderPotionsHud(DrawContext ctx, MinecraftClient mc) {
         if (mc.player == null) return;
-        Collection<StatusEffectInstance> effects = mc.player.getStatusEffects();
+        Collection effects = mc.player.getStatusEffects();
         boolean preview = mc.currentScreen instanceof ClickGuiScreen;
         if (effects.isEmpty() && !preview) return;
 
@@ -191,7 +190,8 @@ public final class HudRenderer {
             ctx.drawText(mc.textRenderer, Text.literal("Нет активных эффектов"), x + 6, py, 0xFF9898B0, false);
             return;
         }
-        for (StatusEffectInstance eff : effects) {
+        for (Object obj : effects) {
+            StatusEffectInstance eff = (StatusEffectInstance) obj;
             String name = eff.getEffectType().value().getName().getString();
             int sec = eff.getDuration() / 20;
             String time = String.format("%d:%02d", sec / 60, sec % 60);
@@ -231,11 +231,16 @@ ctx.drawText(mc.textRenderer, Text.literal(label), x + (w - tw) / 2, y + (h - 8)
 }
 private static void renderArrayList(DrawContext ctx, MinecraftClient mc) {
 int sw = mc.getWindow().getScaledWidth();
-List on = new ArrayList();
+int count = 0;
 for (dev.aclotel.Module m : Modules.ALL) {
-if (m.enabled && !m.name.equals("Watermark") && !m.name.equals("UI")) on.add(m.name);
+if (m.enabled && !m.name.equals("Watermark") && !m.name.equals("UI")) count++;
 }
-on.sort((a, b) -> b.length() - a.length());
+String[] on = new String[count];
+int idx = 0;
+for (dev.aclotel.Module m : Modules.ALL) {
+if (m.enabled && !m.name.equals("Watermark") && !m.name.equals("UI")) on[idx++] = m.name;
+}
+Arrays.sort(on, (a, b) -> b.length() - a.length());
 int y = 8;
 for (String name : on) {
 int tw = mc.textRenderer.getWidth(name);
