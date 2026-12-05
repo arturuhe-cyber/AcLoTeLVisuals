@@ -5,25 +5,27 @@ import dev.aclotel.Modules;
 import dev.aclotel.util.Snow;
 import dev.aclotel.util.Theme;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.client.util.SkinTextures;
+import net.minecraft.client.render.RenderTickCounter;
+import net.minecraft.client.util.DefaultSkinHelper;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.Identifier;
+import net.minecraft.entity.player.SkinTextures;
+import net.minecraft.text.Text;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
-import net.minecraft.text.Text;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
-/** Рисует весь HUD: Watermark, TargetHUD, ArrayList, Spotify/Lyrics. Вызывается каждый кадр из HudLayerRegistrationCallback. */
+/** Рисует весь HUD: Watermark, TargetHUD, ArrayList, Spotify/Lyrics. */
 public final class HudRenderer {
 
-    private static final Snow SNOW_UNUSED = new Snow(); // снег в HUD не нужен, только в GUI/AltManager
+    private static final Snow SNOW_UNUSED = new Snow();
     private static float hpDisplayed = -1f;
     private static final String[] DEMO_LYRICS = {
             "Под светом лунных фонарей", "Танцует тихий снег",
@@ -34,13 +36,13 @@ public final class HudRenderer {
     private static int lyricIndex = 0;
     private static long lastLyricSwitch = 0;
 
-    public static void render(DrawContext ctx, net.minecraft.client.render.RenderTickCounter tickCounter) {
+    public static void render(DrawContext ctx, RenderTickCounter tickCounter) {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.options.hudHidden) return;
 
         if (Modules.WATERMARK.enabled) renderWatermark(ctx, mc);
         if (Modules.ARRAY_LIST.enabled) renderArrayList(ctx, mc);
-        if (Modules.TARGET_HUD.enabled) renderTargetHud(ctx, mc, tickCounter.getTickDelta(true));
+        if (Modules.TARGET_HUD.enabled) renderTargetHud(ctx, mc, tickCounter.getDynamicDeltaTicks());
         if (Modules.SPOTIFY_HUD.enabled) renderSpotify(ctx, mc);
     }
 
@@ -82,7 +84,7 @@ public final class HudRenderer {
         float hp = target.getHealth();
         float maxHp = target.getMaxHealth();
         if (hpDisplayed < 0) hpDisplayed = hp;
-        hpDisplayed += (hp - hpDisplayed) * 0.15f; // плавный lerp полоски HP
+        hpDisplayed += (hp - hpDisplayed) * 0.15f;
 
         int sw = mc.getWindow().getScaledWidth(), sh = mc.getWindow().getScaledHeight();
         int x = sw / 2 + 60, y = sh / 2 - 70, w = 150, h = 34;
@@ -92,8 +94,8 @@ public final class HudRenderer {
 
         if (target instanceof PlayerEntity playerEntity) {
             PlayerListEntry entry = mc.getNetworkHandler() != null ? mc.getNetworkHandler().getPlayerListEntry(playerEntity.getUuid()) : null;
-            SkinTextures skin = entry != null ? entry.getSkinTextures() : DefaultSkinHelper(playerEntity);
-            ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, skin.texture(), x + 4, y + 4, 8, 8, 8, 8, 64, 64);
+            SkinTextures skin = entry != null ? entry.getSkinTextures() : getDefaultSkin(playerEntity);
+            ctx.drawTexture(RenderPipelines.GUI_TEXTURED, skin.body().texturePath(), x + 4, y + 4, 8, 8, 8, 8, 64, 64);
         }
 
         String name = target.getName().getString();
@@ -110,12 +112,12 @@ public final class HudRenderer {
                 x + 30, y + 23, Theme.TEXT_DIM, false);
     }
 
-    private static SkinTextures DefaultSkinHelper(PlayerEntity p) {
-        return net.minecraft.client.util.DefaultSkinHelper.getSkinTextures(p.getUuid());
+    private static SkinTextures getDefaultSkin(PlayerEntity p) {
+        return DefaultSkinHelper.getSkinTextures(p.getUuid());
     }
 
     private static void renderSpotify(DrawContext ctx, MinecraftClient mc) {
-        int sw_ = mc.getWindow().getScaledWidth(), sh = mc.getWindow().getScaledHeight();
+        int sh = mc.getWindow().getScaledHeight();
         int w = 150, h = Modules.LYRICS.enabled ? 70 : 34, x = 6, y = sh - h - 30;
 
         ctx.fill(x, y, x + w, y + h, Theme.BG);
@@ -138,9 +140,6 @@ public final class HudRenderer {
                 ly += 13;
             }
         }
-        // ПРИМЕЧАНИЕ: это демо-источник текста песни (DEMO_LYRICS).
-        // Реальное чтение Spotify Web API / медиасессии Windows нужно подключать отдельно
-        // через OAuth/SMTC — см. комментарий в README.
     }
 
     private HudRenderer() {}
