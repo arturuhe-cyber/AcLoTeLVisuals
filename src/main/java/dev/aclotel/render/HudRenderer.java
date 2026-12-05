@@ -40,7 +40,6 @@ public final class HudRenderer {
         int sw = mc.getWindow().getScaledWidth();
         int sh = mc.getWindow().getScaledHeight();
 
-        // Инициализация дефолтных координат при первом запуске
         if (ConfigManager.targetX < 0) { ConfigManager.targetX = sw / 2 + 55; ConfigManager.targetY = sh / 2 - 65; }
         if (ConfigManager.spotifyY < 0) { ConfigManager.spotifyY = sh - 100; }
         if (ConfigManager.armorX < 0) { ConfigManager.armorX = sw / 2 + 95; ConfigManager.armorY = sh - 24; }
@@ -82,7 +81,7 @@ public final class HudRenderer {
                 && ((EntityHitResult) mc.crosshairTarget).getEntity() instanceof LivingEntity le) {
             target = le;
         } else if (preview && mc.player != null) {
-            target = mc.player; // Показываем превью TargetHud при открытом меню для перетаскивания
+            target = mc.player;
         }
 
         if (target == null) {
@@ -211,11 +210,12 @@ public final class HudRenderer {
         boolean a = mc.options.leftKey.isPressed();
         boolean s = mc.options.backKey.isPressed();
         boolean d = mc.options.rightKey.isPressed();
-boolean lmb = mc.options.attackKey.isPressed();
-boolean rmb = mc.options.useKey.isPressed();
-drawKey(ctx, mc, "W", x + size + gap, y, size, size, w);
-drawKey(ctx, mc, "A", x, y + size + gap, size, size, a);
-drawKey(ctx, mc, "S", x + size + gap, y + size + gap, size, size, s);
+        boolean lmb = mc.options.attackKey.isPressed();
+        boolean rmb = mc.options.useKey.isPressed();
+
+        drawKey(ctx, mc, "W", x + size + gap, y, size, size, w);
+        drawKey(ctx, mc, "A", x, y + size + gap, size, size, a);
+        drawKey(ctx, mc, "S", x + size + gap, y + size + gap, size, size, s);
 drawKey(ctx, mc, "D", x + (size + gap) * 2, y + size + gap, size, size, d);
 int mouseW = (size * 3 + gap) / 2;
 int mouseY = y + (size + gap) * 2;
@@ -231,7 +231,7 @@ ctx.drawText(mc.textRenderer, Text.literal(label), x + (w - tw) / 2, y + (h - 8)
 }
 private static void renderArrayList(DrawContext ctx, MinecraftClient mc) {
 int sw = mc.getWindow().getScaledWidth();
-List on = new ArrayList<>();
+List on = new ArrayList();
 for (dev.aclotel.Module m : Modules.ALL) {
 if (m.enabled && !m.name.equals("Watermark") && !m.name.equals("UI")) on.add(m.name);
 }
