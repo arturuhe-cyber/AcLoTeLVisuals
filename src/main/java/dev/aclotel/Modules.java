@@ -27,6 +27,9 @@ public final class Modules {
     public static final Module FULLBRIGHT = new Module("Fullbright", "Helper", "Максимальная яркость в темноте и пещерах", true);
     public static final Module AUTO_SPRINT = new Module("AutoSprint", "Helper", "Автоматический бег при движении вперёд", true);
     public static final Module NO_RENDER = new Module("NoRender", "Helper", "Убирает тошноту, слепоту и темноту с экрана", true);
+    public static final Module VIEW_MODEL = new Module("ViewModel", "Helper", "Изменяет положение рук в кадре", false);
+    public static final Module ASPECT_RATIO = new Module("Aspect Ratio", "Helper", "Меняет соотношение сторон экрана", false);
+    public static final Module ITEM_PHYSICS = new Module("ItemPhysics", "Helper", "Физика предметов на земле", false);
 
     // Вкладка Other (оформление меню)
     public static final Module SNOW_EFFECT = new Module("MenuSnow", "Other", "Плавный снегопад внутри меню", true);
@@ -36,12 +39,13 @@ public final class Modules {
             UI_MODULE, WATERMARK, TARGET_HUD, ARRAY_LIST, SPOTIFY_HUD,
             LYRICS, ARMOR_HUD, POTIONS_HUD, KEYSTROKES, CROSSHAIR,
             TARGET_ESP, JUMP_CIRCLE, TRAILS, HIT_PARTICLES, CHINA_HAT, CUSTOM_HITBOX,
-            FULLBRIGHT, AUTO_SPRINT, NO_RENDER,
+            FULLBRIGHT, AUTO_SPRINT, NO_RENDER, VIEW_MODEL, ASPECT_RATIO, ITEM_PHYSICS,
             SNOW_EFFECT, GLOW_ACCENT
     );
 
     public static float snowDensity = 90f;
     public static float ringSpeed = 1.2f;
+    public static float aspectValue = 1.33f;
     public static int accentColor = 0xFF3B66FF;
 
     private Modules() {}
