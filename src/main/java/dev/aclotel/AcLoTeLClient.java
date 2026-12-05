@@ -1,106 +1,99 @@
-package dev.aclotel;
+package dev.aclotel.visual;
 
-import dev.aclotel.gui.ClickGuiScreen;
-import dev.aclotel.render.HudRenderer;
-import dev.aclotel.render.WorldVisuals;
-import dev.aclotel.util.ConfigManager;
+import dev.aclotel.visual.config.ConfigManager;
+import dev.aclotel.visual.gui.ClickGuiScreen;
+import dev.aclotel.visual.hud.HudRenderer;
+import dev.aclotel.visual.hud.SpotifyService;
+import dev.aclotel.visual.module.KeybindHandler;
+import dev.aclotel.visual.module.ModuleManager;
+import dev.aclotel.visual.util.AcLotelUsers;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.function.Function;
 
-public final class AcLoTeLClient implements ClientModInitializer {
+public final class AcLotelClient implements ClientModInitializer {
+    public static final String MOD_ID = "aclotel";
+    public static final String NAME = "AcLoTeL Visual";
+    public static final Logger LOGGER = LoggerFactory.getLogger(NAME);
 
-    public static KeyBinding openGuiKey;
-    public static final WorldVisuals WORLD_VISUALS = new WorldVisuals();
-    private boolean wasGuiKeyDown = false;
-    private boolean appliedNightVision = false;
-    private final Map<Module, Boolean> keyStates = new HashMap<>();
+    private static ModuleManager modules;
+    private static ConfigManager config;
+
+    /** Фабрика экрана Alt Manager; регистрируется в следующей порции: setAltManagerFactory(AltManagerScreen::new). */
+    private static Function<Screen, Screen> altManagerFactory;
+
+    private static KeyBinding openGuiKey;
 
     @Override
     public void onInitializeClient() {
-        ConfigManager.load();
+        modules = new ModuleManager();
+        config = new ConfigManager(FabricLoader.getInstance().getConfigDir().resolve("aclotel_visual.json"), modules);
+        config.load();
+        modules.setChangeListener(config::markDirty);
 
-        KeyBinding.Category category = KeyBinding.Category.create(Identifier.of("aclotel", "main"));
+        AcLotelUsers.load();
+
+        // Right Shift -> ClickGUI
+        KeyBinding.Category category = KeyBinding.Category.create(Identifier.of(MOD_ID, "main"));
         openGuiKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.aclotel.gui",
+                "key.aclotel.open_gui",
                 InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_RIGHT_SHIFT,
                 category
         ));
 
-        HudElementRegistry.attachElementAfter(
-                VanillaHudElements.CHAT,
-                Identifier.of("aclotel", "hud"),
-                HudRenderer::render
-        );
+        HudRenderer.init();
 
-        ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
-        ClientPreAttackCallback.EVENT.register((client, player, target) -> {
-            WORLD_VISUALS.onPlayerAttack();
-            return false;
+        KeybindHandler binds = new KeybindHandler(modules);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (openGuiKey.wasPressed()) {
+                if (client.player != null && client.currentScreen == null) {
+                    client.setScreen(new ClickGuiScreen());
+                }
+            }
+            binds.tick(client);
+            modules.tick(client);
+            config.tick();
         });
 
-        AcLoTeLClient.WORLD_VISUALS.register();
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            config.save();
+            SpotifyService.INSTANCE.shutdown();
+        });
+
+        LOGGER.info("{}: загружено модулей: {}", NAME, modules.all().size());
     }
 
-    private void onTick(MinecraftClient client) {
-        if (Alts.list.isEmpty()) Alts.init(client);
+    public static ModuleManager modules() {
+        return modules;
+    }
 
-        boolean down = openGuiKey.isPressed();
-        if (down && !wasGuiKeyDown && client.currentScreen == null) {
-            client.setScreen(new ClickGuiScreen());
-        }
-        wasGuiKeyDown = down;
+    public static ConfigManager config() {
+        return config;
+    }
 
-        if (client.currentScreen == null && client.getWindow() != null) {
-            var window = client.getWindow();
-            for (Module m : Modules.ALL) {
-                if (m.bindKey == GLFW.GLFW_KEY_UNKNOWN) continue;
-                boolean pressed = InputUtil.isKeyPressed(window, m.bindKey);
-                boolean prev = keyStates.getOrDefault(m, false);
-                if (pressed && !prev) {
-                    m.enabled = !m.enabled;
-                    ConfigManager.save();
-                }
-                keyStates.put(m, pressed);
-            }
-        }
+    public static void setAltManagerFactory(Function<Screen, Screen> factory) {
+        altManagerFactory = factory;
+    }
 
-        if (client.player != null) {
-            if (client.player.isOnGround() && client.options.jumpKey.isPressed()) {
-                WORLD_VISUALS.onJump(client.player);
-            }
+    /** Создаёт экран Alt Manager или возвращает null, если он ещё не подключён. */
+    public static Screen createAltManager(Screen parent) {
+        return altManagerFactory == null ? null : altManagerFactory.apply(parent);
+    }
 
-            if (Modules.FULLBRIGHT.enabled) {
-                client.player.addStatusEffect(new StatusEffectInstance(StatusEffects.NIGHT_VISION, 400, 0, false, false, false));
-                appliedNightVision = true;
-            } else if (appliedNightVision) {
-                client.player.removeStatusEffect(StatusEffects.NIGHT_VISION);
-                appliedNightVision = false;
-            }
-
-            if (Modules.AUTO_SPRINT.enabled && client.options.forwardKey.isPressed() && !client.player.isSneaking()) {
-                client.player.setSprinting(true);
-            }
-
-            if (Modules.NO_RENDER.enabled) {
-                client.player.removeStatusEffect(StatusEffects.NAUSEA);
-                client.player.removeStatusEffect(StatusEffects.BLINDNESS);
-                client.player.removeStatusEffect(StatusEffects.DARKNESS);
-            }
-        }
+    public static MinecraftClient mc() {
+        return MinecraftClient.getInstance();
     }
 }
