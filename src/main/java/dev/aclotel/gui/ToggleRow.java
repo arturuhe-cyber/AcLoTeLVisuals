@@ -3,7 +3,9 @@ package dev.aclotel.gui;
 import dev.aclotel.Module;
 import dev.aclotel.util.Anim;
 import dev.aclotel.util.Theme;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.sound.SoundEvents;
@@ -45,7 +47,7 @@ public final class ToggleRow extends ClickableWidget {
     }
 
     @Override
-    public void onClick(double mouseX, double mouseY) {
+    public void onClick(Click click, boolean doubled) {
         module.enabled = !module.enabled;
         anim.set(module.enabled);
         net.minecraft.client.MinecraftClient.getInstance().getSoundManager()
@@ -53,7 +55,7 @@ public final class ToggleRow extends ClickableWidget {
     }
 
     @Override
-    protected void appendClickableNarrations(net.minecraft.client.gui.screen.narration.NarrationMessageBuilder builder) {
+    protected void appendClickableNarrations(NarrationMessageBuilder builder) {
         appendDefaultNarrations(builder);
     }
 }
