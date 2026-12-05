@@ -2,6 +2,7 @@ package dev.aclotel.render;
 
 import dev.aclotel.Alts;
 import dev.aclotel.Modules;
+import dev.aclotel.util.SpotifyTracker;
 import dev.aclotel.util.Theme;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
@@ -24,15 +25,8 @@ import java.util.List;
 public final class HudRenderer {
 
     private static final ItemStack AXOLOTL_ICON = new ItemStack(Items.AXOLOTL_BUCKET);
+    private static final ItemStack MUSIC_DISC_ICON = new ItemStack(Items.MUSIC_DISC_CAT);
     private static float hpDisplayed = -1f;
-    private static final String[] DEMO_LYRICS = {
-            "Под светом лунных фонарей", "Танцует тихий снег",
-            "Мы растворяемся в огнях", "Холодных, как рассвет",
-            "Горизонт зажигает лёд", "И сердце не замёрзнет",
-            "Пока звенит над нами небо", "Я иду вперёд"
-    };
-    private static int lyricIndex = 0;
-    private static long lastLyricSwitch = 0;
 
     public static void render(DrawContext ctx, RenderTickCounter tickCounter) {
         MinecraftClient mc = MinecraftClient.getInstance();
@@ -42,6 +36,21 @@ public final class HudRenderer {
         if (Modules.ARRAY_LIST.enabled) renderArrayList(ctx, mc);
         if (Modules.TARGET_HUD.enabled) renderTargetHud(ctx, mc, tickCounter.getDynamicDeltaTicks());
         if (Modules.SPOTIFY_HUD.enabled) renderSpotify(ctx, mc);
+        if (Modules.CROSSHAIR.enabled) renderCrosshair(ctx, mc);
+    }
+
+    private static void renderCrosshair(DrawContext ctx, MinecraftClient mc) {
+        int cx = mc.getWindow().getScaledWidth() / 2;
+        int cy = mc.getWindow().getScaledHeight() / 2;
+        int gap = mc.player != null && mc.player.isSprinting() ? 5 : 3;
+        int len = 5;
+        int col = Modules.accentColor;
+
+        ctx.fill(cx - gap - len, cy, cx - gap, cy + 1, col);
+        ctx.fill(cx + gap + 1, cy, cx + gap + len + 1, cy + 1, col);
+        ctx.fill(cx, cy - gap - len, cx + 1, cy - gap, col);
+        ctx.fill(cx, cy + gap + 1, cx + 1, cy + gap + len + 1, col);
+        ctx.fill(cx, cy, cx + 1, cy + 1, 0xFFFFFFFF);
     }
 
     private static void renderWatermark(DrawContext ctx, MinecraftClient mc) {
@@ -131,29 +140,52 @@ public final class HudRenderer {
     }
 
     private static void renderSpotify(DrawContext ctx, MinecraftClient mc) {
-        int sh = mc.getWindow().getScaledHeight();
-        int w = 155, h = Modules.LYRICS.enabled ? 70 : 34, x = 8, y = sh - h - 30;
+        SpotifyTracker.update();
 
-        ctx.fillGradient(x, y, x + w, y + h, 0xDF1A1530, 0xDF100D20);
-        ctx.fill(x, y, x + w, y + 1, Modules.accentColor);
-        ctx.drawText(mc.textRenderer, Text.literal("Frozen Skyline"), x + 7, y + 5, 0xFF8FB8FF, false);
-        ctx.drawText(mc.textRenderer, Text.literal("Aurora Dreams"), x + 7, y + 15, 0xFF9898B0, false);
+        String title = trimText(mc, SpotifyTracker.currentTitle, 145);
+        String artist = trimText(mc, SpotifyTracker.currentArtist, 145);
+        String[] lines = Modules.LYRICS.enabled ? SpotifyTracker.getThreeLines() : new String[0];
 
+        int maxLineW = Math.max(mc.textRenderer.getWidth(title), mc.textRenderer.getWidth(artist)) + 28;
         if (Modules.LYRICS.enabled) {
-            long now = System.currentTimeMillis();
-            if (now - lastLyricSwitch > 2200) {
-                lyricIndex = (lyricIndex + 1) % DEMO_LYRICS.length;
-                lastLyricSwitch = now;
-            }
-            int ly = y + 29;
-            for (int i = -1; i <= 1; i++) {
-                int idx = Math.floorMod(lyricIndex + i, DEMO_LYRICS.length);
-                String line = DEMO_LYRICS[idx];
-                int color = i == 0 ? 0xFFFFFFFF : 0xFF8A8AA6;
-                ctx.drawText(mc.textRenderer, Text.literal(line), x + 7, ly, color, i == 0);
-                ly += 13;
+            for (String l : lines) {
+                maxLineW = Math.max(maxLineW, mc.textRenderer.getWidth(trimText(mc, l, 175)) + 14);
             }
         }
+
+        int sh = mc.getWindow().getScaledHeight();
+        int w = Math.max(165, maxLineW);
+        int h = Modules.LYRICS.enabled ? 70 : 30;
+        int x = 8, y = sh - h - 30;
+
+        ctx.fillGradient(x, y, x + w, y + h, 0xDF1A1530, 0xDF100D20);
+        ctx.fill(x, y, x + w, y + 1, SpotifyTracker.isPlaying ? 0xFF1DB954 : Modules.accentColor);
+
+        ctx.drawItem(MUSIC_DISC_ICON, x + 5, y + 6);
+
+        ctx.drawText(mc.textRenderer, Text.literal(title), x + 24, y + 5, 0xFFFFFFFF, true);
+        ctx.drawText(mc.textRenderer, Text.literal(artist), x + 24, y + 16, 0xFF9898B0, false);
+
+        if (Modules.LYRICS.enabled) {
+            ctx.fill(x + 6, y + 28, x + w - 6, y + 29, 0x22FFFFFF);
+            int ly = y + 32;
+            for (int i = 0; i < 3; i++) {
+                String line = trimText(mc, lines[i], w - 14);
+                int color = (i == 1) ? 0xFFFFFFFF : 0xFF7E7E9A;
+                ctx.drawText(mc.textRenderer, Text.literal(line), x + 7, ly, color, i == 1);
+                ly += 12;
+            }
+        }
+    }
+
+    private static String trimText(MinecraftClient mc, String text, int maxW) {
+        if (text == null || text.isEmpty()) return "";
+        if (mc.textRenderer.getWidth(text) <= maxW) return text;
+        String trimmed = text;
+        while (trimmed.length() > 3 && mc.textRenderer.getWidth(trimmed + "...") > maxW) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
+        return trimmed + "...";
     }
 
     private HudRenderer() {}
