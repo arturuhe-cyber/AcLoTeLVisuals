@@ -43,7 +43,7 @@ public final class Modules {
     // Настройки ползунков
     public static float snowDensity = 90f;
     public static float ringSpeed = 1.2f;
-    public static float aspectValue = 1.77f;
+    public static float aspectValue = 1.33f;
     public static int accentColor = 0xFF3B66FF;
 
     private Modules() {}
