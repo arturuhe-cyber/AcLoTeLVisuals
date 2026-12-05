@@ -10,9 +10,7 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /** Центральная панель-столб: категории Visuals/HUD/Particles/World/Music, тумблеры и слайдеры, падающий снег внутри. */
 public final class ClickGuiScreen extends Screen {
@@ -24,7 +22,7 @@ public final class ClickGuiScreen extends Screen {
     private int panelX, panelY, panelW = 210, panelH = 270;
     private final List<ClickableWidgetHolder> rows = new ArrayList<>();
 
-    protected ClickGuiScreen() { super(Text.literal("AcLoTeL")); }
+    public ClickGuiScreen() { super(Text.literal("AcLoTeL")); }
 
     private record ClickableWidgetHolder(net.minecraft.client.gui.widget.ClickableWidget widget) {}
 
@@ -54,7 +52,6 @@ public final class ClickGuiScreen extends Screen {
     }
 
     private void rebuildRows() {
-        // убрать старые ряды (пересобираем динамический список модулей под категорию)
         children().removeIf(c -> c instanceof ToggleRow || c instanceof SliderRow);
         int y = panelY + 52;
         for (Module m : Modules.ALL) {
@@ -77,7 +74,6 @@ public final class ClickGuiScreen extends Screen {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        // полупрозрачная тёмно-синяя подложка на весь экран (не затемняем ваниль полностью — зимняя ночь)
         ctx.fill(0, 0, width, height, 0x8005071a);
 
         ctx.fill(panelX, panelY, panelX + panelW, panelY + panelH, Theme.BG);
@@ -89,7 +85,6 @@ public final class ClickGuiScreen extends Screen {
 
         super.render(ctx, mouseX, mouseY, delta);
 
-        // снег поверх панели, но под текстом тумблеров — рисуем после виджетов с небольшой прозрачностью
         snow.render(ctx, panelX, panelY, panelW, panelH, (int) (Modules.snowDensity / 3));
     }
 
