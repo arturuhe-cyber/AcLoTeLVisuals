@@ -12,7 +12,6 @@ import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
@@ -41,7 +40,7 @@ public final class AcLoTeLClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
         ClientPreAttackCallback.EVENT.register((client, player, target) -> {
             WORLD_VISUALS.onPlayerAttack();
-            return ActionResult.PASS;
+            return false;
         });
 
         AcLoTeLClient.WORLD_VISUALS.register();
