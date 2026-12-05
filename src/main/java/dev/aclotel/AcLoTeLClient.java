@@ -6,13 +6,13 @@ import dev.aclotel.render.WorldVisuals;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.HudLayerRegistrationCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.IdentifiedLayer;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
@@ -24,22 +24,24 @@ public final class AcLoTeLClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        KeyBinding.Category category = KeyBinding.Category.create(Identifier.of("aclotel", "main"));
         openGuiKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.aclotel.gui",
                 InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_RIGHT_SHIFT,
-                "key.category.aclotel.main"
+                category
         ));
 
-        HudLayerRegistrationCallback.EVENT.register(layeredDrawer ->
-                layeredDrawer.attachLayerAfter(IdentifiedLayer.CHAT,
-                        Identifier.of("aclotel", "hud"),
-                        HudRenderer::render));
+        HudElementRegistry.attachElementAfter(
+                VanillaHudElements.CHAT,
+                Identifier.of("aclotel", "hud"),
+                HudRenderer::render
+        );
 
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
-        ClientPreAttackCallback.EVENT.register((player, hand) -> {
+        ClientPreAttackCallback.EVENT.register((client, player, target) -> {
             WORLD_VISUALS.onPlayerAttack();
-            return net.minecraft.util.ActionResult.PASS;
+            return ActionResult.PASS;
         });
 
         AcLoTeLClient.WORLD_VISUALS.register();
@@ -54,7 +56,7 @@ public final class AcLoTeLClient implements ClientModInitializer {
         }
         wasGuiKeyDown = down;
 
-        if (client.player != null && client.player.isOnGround() && client.player.jumping) {
+        if (client.player != null && client.player.isOnGround() && client.options.jumpKey.isPressed()) {
             WORLD_VISUALS.onJump(client.player);
         }
     }
