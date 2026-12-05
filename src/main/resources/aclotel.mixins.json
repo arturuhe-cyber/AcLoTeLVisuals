@@ -2,6 +2,13 @@
   "required": true,
   "package": "dev.aclotel.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["MinecraftClientAccessor"],
-  "injectors": { "defaultRequire": 1 }
+  "client": [
+    "MinecraftClientAccessor",
+    "HeldItemRendererMixin",
+    "GameRendererMixin",
+    "ItemEntityRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }
