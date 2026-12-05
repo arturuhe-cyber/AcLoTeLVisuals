@@ -1,0 +1,66 @@
+plugins {
+    id 'fabric-loom' version "${loom_version}"
+    id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base { archivesName = project.archives_base_name }
+
+repositories { }
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+}
+
+processResources {
+    inputs.property "version", project.version
+    filesMatching("fabric.mod.json") { expand "version": inputs.properties.version }
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 21 }
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+// ---------------------------------------------------------------------------
+// Обфускация: ./gradlew buildObfuscated
+// 1) remapJar (Loom) собирает и ремаппит обычный мод-джар (dev -> intermediary -> named убираются,
+//    получается джар с mojang-mappings, готовый к распространению).
+// 2) proguardJar прогоняет этот джар через ProGuard с правилами из proguard-rules.pro.
+//
+// Плагин ProGuard для Gradle нужно подключить отдельно (не входит в стандартный Loom-темплейт):
+//   buildscript {
+//       repositories { maven { url 'https://plugins.gradle.org/m2/' } }
+//       dependencies { classpath 'com.guardsquare:proguard-gradle:7.5.0' }
+//   }
+// и добавить `apply plugin: 'proguard'` либо использовать import ниже.
+// Здесь таск описан как generic JavaExec, чтобы не требовать интернет-доступа при первой сборке —
+// при наличии classpath 'com.guardsquare:proguard-gradle' замени body на ProGuardTask (см. README.md).
+tasks.register('buildObfuscated', JavaExec) {
+    group = 'build'
+    description = 'Remap+собрать мод через Loom, затем обфусцировать через ProGuard (proguard-rules.pro)'
+    dependsOn remapJar
+    mainClass.set('proguard.ProGuard')
+    classpath = configurations.detachedConfiguration(
+            dependencies.create('com.guardsquare:proguard-base:7.5.0')
+    )
+    doFirst {
+        def inJar = remapJar.archiveFile.get().asFile
+        def outJar = new File(project.layout.buildDirectory.get().asFile, "libs/${project.archives_base_name}-${project.version}-obf.jar")
+        args = [
+                "-injars", inJar.absolutePath,
+                "-outjars", outJar.absolutePath,
+                "-libraryjars", "${System.getProperty('java.home')}/jmods",
+                "@${project.file('proguard-rules.pro').absolutePath}"
+        ]
+        logger.lifecycle("ProGuard: ${inJar.name} -> ${outJar.name}")
+    }
+}
